@@ -7,7 +7,7 @@
   </p>
 </div>
 
-> 界面、布局、功能与上游 [lineagett/cf-workers-nav](https://github.com/lineagett/cf-workers-nav) 最新版一模一样，只做了两处简化：**部署步骤从 5 步减到 3 步，配置变量从 6 个减到 1 个**。前端代码除标题改名外未动，后端只改了配置相关的 54 行。
+> 界面、布局、功能与上游 [lineagett/cf-workers-nav](https://github.com/lineagett/cf-workers-nav) 最新版一模一样，只做了简化：**部署步骤从 5 步减到 3 步，配置变量从 6 个减到 1 个**；另外加了一个上游没有的功能：**网页内修改登录密码**。前端除标题改名和修改密码入口外未动，后端只改了配置与密码相关的部分，其余与上游一致。cf-workers-nav 导出的备份文件可直接导入本站正常使用（已实测）。
 
 ## ✨ 主要特性
 
