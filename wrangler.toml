@@ -1,0 +1,11 @@
+# Boss J 个人导航页 — 可选：Wrangler 部署配置
+# 用法：把下面的 REPLACE_WITH_KV_ID 换成你的 KV 命名空间 ID，
+# 然后运行 npx wrangler deploy；ADMIN_PASSWORD 不要写在这里，
+# 部署后在 Cloudflare 后台 Worker 的「设置 → 变量」里设置。
+name = "boss-j-nav"
+main = "workers.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "CARD_ORDER"
+id = "REPLACE_WITH_KV_ID"
