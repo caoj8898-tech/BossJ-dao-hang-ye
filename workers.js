@@ -2111,7 +2111,7 @@ const HTML_CONTENT = `
         } else if (iconCache.has(link.url)) {
             resolvedSrc = iconCache.get(link.url);
         } else {
-            resolvedSrc = imgApi + encodeURIComponent(link.url);
+            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=2';
             iconCache.set(link.url, resolvedSrc);
         }
         let iconNode = icon;
@@ -4041,14 +4041,13 @@ const HTML_CONTENT = `
 // Boss J 简化版配置：只剩 1 个必填环境变量 ADMIN_PASSWORD。
 // 以下 4 项原为可选变量，现写死为上游默认值，不再需要配置：
 //   DEFAULT_USER='testUser'（与旧版 KV 数据键名一致，旧数据直接沿用）
-//   ICON_API='https://api.xinac.net/icon/?url='，PREFER_ICON_API=true
+//   ICON_API='https://api.xinac.net/icon/?url='（仅作兜底：先抓网站自己的图标，抓不到才用它）
 //   ALLOWED_ORIGINS 不开放跨域，仅同源使用（与上游未配置时行为一致）。
 // JWT_SECRET 也不再需要配置：由 ADMIN_PASSWORD 经 SHA-256 派生（64 位 hex，>=32 字符）。
 // 若旧部署仍保留 JWT_SECRET（>=32 字符），则继续沿用它，旧登录 Token 不失效；
 // 新部署只需填 ADMIN_PASSWORD，改密码后旧 Token 自动失效，需重新登录。
 const DEFAULT_USER = 'testUser';
 const ICON_API = 'https://api.xinac.net/icon/?url=';
-const PREFER_ICON_API = true;
 
 async function getJwtSecret(env) {
     if (env.JWT_SECRET && env.JWT_SECRET.length >= 32) return env.JWT_SECRET;
@@ -4441,6 +4440,9 @@ async function fetchBestIcon(targetUrl) {
         (c.size >= 180 ? 3 : c.size >= 96 ? 2 : c.size > 0 ? 1 : 0) +
         (/^image\/(png|jpeg|svg\+xml)$/.test(c.type) ? 1 : 0);
 
+    // 1) 解析页面声明的 link icon / apple-touch-icon。页面抓不到（403、纯文字、超时等）
+    //    不直接放弃，下面还会试标准路径，很多站根路径打不开但 /favicon.ico 是好的。
+    const candidates = [];
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 6000);
     try {
@@ -4449,69 +4451,69 @@ async function fetchBestIcon(targetUrl) {
             redirect: 'follow',
             signal: ctrl.signal
         });
-        if (!response.ok) return null;
+        if (response.ok) {
+            const seen = new Set();
+            let headDone = false;
+            const rewriter = new HTMLRewriter()
+                .on('link', {
+                    element(e) {
+                        const words = (e.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+                        const apple = words.includes('apple-touch-icon');
+                        if (!apple && !words.includes('icon')) return;
+                        const h = e.getAttribute('href');
+                        if (!h) return;
+                        let abs;
+                        try { abs = new URL(h, targetUrl).toString(); } catch { return; }
+                        if (seen.has(abs)) return;
+                        seen.add(abs);
+                        let size = 0;
+                        for (const m of (e.getAttribute('sizes') || '').matchAll(/(\d+)x(\d+)/g)) {
+                            size = Math.max(size, Number(m[1]), Number(m[2]));
+                        }
+                        candidates.push({ url: abs, apple, size, type: (e.getAttribute('type') || '').toLowerCase() });
+                    },
+                })
+                .on('head', {
+                    endTag() { headDone = true; },
+                });
 
-        const candidates = [];
-        const seen = new Set();
-        let headDone = false;
-        const rewriter = new HTMLRewriter()
-            .on('link', {
-                element(e) {
-                    const words = (e.getAttribute('rel') || '').toLowerCase().split(/\s+/);
-                    const apple = words.includes('apple-touch-icon');
-                    if (!apple && !words.includes('icon')) return;
-                    const h = e.getAttribute('href');
-                    if (!h) return;
-                    let abs;
-                    try { abs = new URL(h, targetUrl).toString(); } catch { return; }
-                    if (seen.has(abs)) return;
-                    seen.add(abs);
-                    let size = 0;
-                    for (const m of (e.getAttribute('sizes') || '').matchAll(/(\d+)x(\d+)/g)) {
-                        size = Math.max(size, Number(m[1]), Number(m[2]));
-                    }
-                    candidates.push({ url: abs, apple, size, type: (e.getAttribute('type') || '').toLowerCase() });
-                },
-            })
-            .on('head', {
-                endTag() { headDone = true; },
-            });
-
-        const reader = rewriter.transform(response).body.getReader();
-        let total = 0;
-        try {
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                total += value ? value.byteLength : 0;
-                if (headDone || total > FETCH_ICON_MAX_HTML) break;
+            const reader = rewriter.transform(response).body.getReader();
+            let total = 0;
+            try {
+                for (;;) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    total += value ? value.byteLength : 0;
+                    if (headDone || total > FETCH_ICON_MAX_HTML) break;
+                }
+            } catch {
+            } finally {
+                try { await reader.cancel(); } catch { }
             }
-        } catch {
-        } finally {
-            try { await reader.cancel(); } catch { }
-            clearTimeout(timer);
         }
-
-        candidates.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
-        const urls = [];
-        const pushUrl = (x) => { if (!urls.includes(x)) urls.push(x); };
-        candidates.slice(0, 3).forEach((c) => pushUrl(c.url));
-        pushUrl(new URL('/favicon.ico', targetUrl).toString());
-        pushUrl(new URL('/favicon.svg', targetUrl).toString());
-        const deadline = Date.now() + 4000;
-        for (const iconUrl of urls) {
-            const ms = Math.min(1500, deadline - Date.now());
-            if (ms <= 0) break;
-            const res = await safeFetchIcon(iconUrl, ms, true);
-            if (res) return res;
-        }
-        return null;
     } catch (e) {
-        // console.warn('icon local failed', e && e.message);
-        return null;
+        // 页面解析失败不放弃，继续试标准路径
     } finally {
         clearTimeout(timer);
     }
+
+    // 2) 先试页面声明的图标（质量优先），再试标准路径。每个候选都过 safeFetchIcon
+    //    的协议/内网拦截与类型白名单，页面里指向内网的图标地址同样会被拦。
+    candidates.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+    const urls = [];
+    const pushUrl = (x) => { if (!urls.includes(x)) urls.push(x); };
+    candidates.slice(0, 3).forEach((c) => pushUrl(c.url));
+    for (const path of ['/favicon.ico', '/favicon.png', '/apple-touch-icon.png', '/icon-192.png', '/favicon.svg']) {
+        pushUrl(new URL(path, targetUrl).toString());
+    }
+    const deadline = Date.now() + 6000;
+    for (const iconUrl of urls) {
+        const ms = Math.min(1500, deadline - Date.now());
+        if (ms <= 0) break;
+        const res = await safeFetchIcon(iconUrl, ms, true);
+        if (res) return res;
+    }
+    return null;
 }
 
 const ICON_SCHEME_OK = new Set(['http:', 'https:']);
@@ -4606,9 +4608,12 @@ async function handleIconProxy(request, ctx) {
 
     if (!targetUrl) return new Response('Missing URL', { status: 400 });
 
-    const cacheKey = new Request(url.toString(), request);
+    // 缓存键加版本号：旧版可能已把第三方地球占位图按 7 天缓存在边缘，换键后部署即绕开旧缓存重抓。
+    const cacheUrl = new URL(url.toString());
+    cacheUrl.searchParams.set('iconv', '2');
+    const cacheKey = new Request(cacheUrl.toString(), request);
     const cache = caches.default;
-    
+
     let response = await cache.match(cacheKey);
 
     const buildResp = (body, extraHeaders = {}) => new Response(body, {
@@ -4633,25 +4638,27 @@ async function handleIconProxy(request, ctx) {
         response = new Response(response.body, response);
         response.headers.set('X-Icon-Cache-Status', 'HIT');
     } else {
-        let upstreamResponse = null;
-        if (PREFER_ICON_API) {
-            const upstreamApi = `${ICON_API}${encodeURIComponent(targetUrl)}`;
-            upstreamResponse = await safeFetchIcon(upstreamApi, 3500, true);
-            if (!upstreamResponse) {
-                upstreamResponse = await safeFetchIcon(new URL('/favicon.ico', targetUrl).toString(), 3500);
-                if (!upstreamResponse) {
-                    upstreamResponse = await fetchBestIcon(targetUrl);
-                }
-            }
-        } else {
-            upstreamResponse = await safeFetchIcon(new URL('/favicon.ico', targetUrl).toString(), 3500);
-            if (!upstreamResponse) {
-                upstreamResponse = await fetchBestIcon(targetUrl);
+        // 先抓网站自己的图标，抓不到才用 xinac 兜底。xinac 对抓不到的站会返回地球占位图
+        // 且是成功响应，无法可靠区分是不是占位图，所以 xinac 结果只短缓存 1 天：对方站
+        // 补上图标后最多 1 天自动恢复。自有图标缓存 1 天（用户决定：新图标最多等一天同步）。
+        // 两者都靠缓存避免每次打开导航页重复抓取，免费额度影响可忽略。
+        let upstreamResponse = await fetchBestIcon(targetUrl);
+        let cacheControl = 'public, max-age=86400, s-maxage=86400';
+        if (!upstreamResponse) {
+            // 内网/非法地址不转发给第三方图标服务，直接走默认图
+            let targetOk = false;
+            try {
+                const tu = new URL(targetUrl);
+                targetOk = ICON_SCHEME_OK.has(tu.protocol) && !HOST_DENY.test(tu.hostname);
+            } catch { }
+            if (targetOk) {
+                upstreamResponse = await safeFetchIcon(`${ICON_API}${encodeURIComponent(targetUrl)}`, 3500, true);
+                cacheControl = 'public, max-age=86400, s-maxage=86400';
             }
         }
         if (upstreamResponse) {
             response = buildRespFromUpstream(upstreamResponse, {
-                'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
+                'Cache-Control': cacheControl,
                 'Access-Control-Allow-Origin': '*',
                 'X-Icon-Cache-Status': 'MISS',
             });
@@ -4662,7 +4669,8 @@ async function handleIconProxy(request, ctx) {
                 status: 200,
                 headers: {
                     'Content-Type': 'image/svg+xml',
-                    'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
+                    // 抓取失败只短缓存 1 小时（且不写入边缘缓存），对方站补上图标后很快能恢复
+                    'Cache-Control': 'public, max-age=3600, s-maxage=3600',
                     'Access-Control-Allow-Origin': '*',
                     'X-Icon-Cache-Status': 'DEFAULT',
                     'Cross-Origin-Resource-Policy': 'same-origin',
