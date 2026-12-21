@@ -2111,7 +2111,7 @@ const HTML_CONTENT = `
         } else if (iconCache.has(link.url)) {
             resolvedSrc = iconCache.get(link.url);
         } else {
-            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=2';
+            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=3';
             iconCache.set(link.url, resolvedSrc);
         }
         let iconNode = icon;
