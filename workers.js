@@ -2104,6 +2104,10 @@ const HTML_CONTENT = `
              iconClass += ' rounded-lg object-contain bg-muted dark:bg-muted p-1 border border-line dark:border-line transition-transform group-hover:scale-105 pointer-events-none';
         }
         icon.className = iconClass;
+        // Oracle 官方 favicon 是透明底，深色模式会透出深底；垫白底恢复以前白底深红 O 的样子（只改这一个）
+        try {
+            if (/(^|\.)oracle\.com$/i.test(new URL(link.url).hostname)) icon.style.background = '#fff';
+        } catch (e) { }
 
         let resolvedSrc;
         if (link.icon && link.icon.startsWith('http')) {
@@ -2111,7 +2115,7 @@ const HTML_CONTENT = `
         } else if (iconCache.has(link.url)) {
             resolvedSrc = iconCache.get(link.url);
         } else {
-            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=3';
+            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=5';
             iconCache.set(link.url, resolvedSrc);
         }
         let iconNode = icon;
@@ -4433,6 +4437,13 @@ async function fetchBestIcon(targetUrl) {
     if (!ICON_SCHEME_OK.has(u.protocol) || HOST_DENY.test(u.hostname)) {
         console.warn('icon local: blocked', u.hostname);
         return null;
+    }
+
+    // Oracle 特例（用户 2026-12-22 要求只改这一个）：它的 apple-touch-icon 是红底白 O，
+    // 颜色与官方原图标（白底深红 O）正好反了，所以直接用官方 favicon.ico，不走大图标优先。
+    if (/(^|\.)oracle\.com$/i.test(u.hostname)) {
+        const oracleIcon = await safeFetchIcon('https://www.oracle.com/favicon.ico', 3500, true);
+        if (oracleIcon) return oracleIcon;
     }
 
     const scoreCandidate = (c) =>
