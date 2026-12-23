@@ -530,7 +530,7 @@ const HTML_CONTENT = `
                             <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-60 bg-card rounded-xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 overflow-hidden transform origin-top-right transition-all z-50 dropdown-enter">
                                 <div class="p-2 space-y-1">
                                     <!-- Edit Mode -->
-                                    <button id="edit-mode-btn" onclick="toggleEditMode()" class="w-full text-left px-3 py-2.5 rounded-lg text-sm text-base-foreground dark:text-base-foreground hover:bg-[var(--menu-hover)] hover:text-accent dark:hover:text-accent transition-colors flex items-center gap-3 font-medium">
+                                    <button id="edit-mode-btn" onclick="toggleEditMode()" class="w-full text-left px-3 py-2 rounded-lg text-sm text-base-foreground dark:text-base-foreground hover:bg-[var(--menu-hover)] hover:text-accent dark:hover:text-accent transition-colors flex items-center gap-3 font-medium">
                                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                         编辑模式
                                     </button>
@@ -585,7 +585,10 @@ const HTML_CONTENT = `
                                             <div class="w-9 h-5 bg-[color-mix(in_oklab,var(--foreground)_35%,var(--card))] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[color-mix(in_oklab,var(--muted-foreground)_40%,var(--card))] after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-[color-mix(in_oklab,var(--muted-foreground)_40%,var(--card))] peer-checked:bg-accent"></div>
                                         </label>
                                     </div>
-                                    
+                                    <button onclick="refreshIcons()" class="w-full text-left px-3 py-2.5 flex items-center gap-3 text-sm text-base-foreground dark:text-base-foreground hover:bg-[var(--menu-hover)] rounded-lg group">
+                                        <svg class="w-4 h-4 text-muted-foreground group-hover:text-muted-foreground dark:text-muted-foreground dark:group-hover:text-base-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v6h6M20 20v-6h-6M20 9a8 8 0 0 0-14.3-3.7L4 7M4 15a8 8 0 0 0 14.3 3.7L20 17"></path></svg>
+                                        刷新图标
+                                    </button>
                                     <div class="px-3 py-2.5 flex items-center justify-between text-sm text-base-foreground dark:text-base-foreground hover:bg-[var(--menu-hover)] rounded-lg group">
                                         <span class="flex items-center gap-3">
                                             <svg class="w-4 h-4 text-muted-foreground group-hover:text-muted-foreground dark:text-muted-foreground dark:group-hover:text-base-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
@@ -899,7 +902,7 @@ const HTML_CONTENT = `
     <script>
     let isEditMode = false;
     let isLoggedIn = false;
-    let isAppLayout = localStorage.getItem('appLayout') === 'true';
+    let isAppLayout = localStorage.getItem('savePreferences') === 'true' && localStorage.getItem('appLayout') === 'true';
 
     let editCardMode = false;
     let isEditCategoryMode = false;
@@ -1066,9 +1069,18 @@ const HTML_CONTENT = `
         if (statusEl) statusEl.textContent = '';
     }
 
+    function refreshIcons() {
+        try { localStorage.setItem('iconRefresh', String(Date.now())); } catch (e) {}
+        location.reload();
+    }
+
     function toggleAppLayout() {
         isAppLayout = !isAppLayout;
-        localStorage.setItem('appLayout', isAppLayout);
+        if (localStorage.getItem('savePreferences') === 'true') {
+            localStorage.setItem('appLayout', isAppLayout);
+        } else {
+            localStorage.removeItem('appLayout');
+        }
         
         const checkbox = document.getElementById('layout-switch-checkbox');
         if (checkbox) checkbox.checked = isAppLayout;
@@ -1260,9 +1272,11 @@ const HTML_CONTENT = `
             if (!enabled) {
                 localStorage.removeItem('searchEngine');
                 localStorage.removeItem('theme');
+                localStorage.removeItem('appLayout');
             } else {
                 localStorage.setItem('searchEngine', currentEngine);
                 localStorage.setItem('theme', window.isDarkTheme ? 'dark' : 'light');
+                localStorage.setItem('appLayout', isAppLayout);
             }
         });
 
@@ -2007,7 +2021,9 @@ const HTML_CONTENT = `
         renderCategorySections({ renderButtons: true });
     }
 
-    const imgApi = '/api/icon?url='; 
+    const imgApi = '/api/icon?url=';
+    const sUiIcon = 'data:image/x-icon;base64,AAABAAEALi8AAAEAIAAEBgAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAAuAAAALwgGAAAAnOX4kgAABctJREFUeJzFmX1MVWUcx81YkmYs3LSaLWvaENaw2cakNv7oH7Zsa3OZf1SsGtMWvuSJAcNBBI23gHgZL2Nw5V44tXSrNrOam7MtZi3LilBQzBRpvpK8hC/Bbt+f93fw8fQ85z73nAuc7eP1cs/5ns+593l+z3OeM2+eh800zQTwOqgE+8BRcBZMMKdBN/CDnSDVy/k8bTh5HNgBfgRBF5zg4++fTWkDXJHIjIAAeLm0tDTJMIw9IEivlZWVa/D3dNAGxoRjxkE1iJ9J4QdBj0R4GGTRPpBcAHaBMdAAVvLrCP99Afa9l5tWv5BBzSlhJqRXcru1Sx8HK1g6HZwCh0CyeDzeJ4CvwABYz5n3cdu3skZBUrTFj0ikqeOtgsjjLEXSG5xybBdHnTrZljlAFxQt6XdlHayzs7McJ/8A/A1yqRno5HFzov2HQbUkuzpa4ldl4vn5+UM4sQmWu8nFccvKysoOSLKvgSVepTeqShpO/AM1Ew/Zj3DHluWv9yq+x0GcuArawD0usg+qsv1+/y6v4j+pwnNzcy35IHe4LRHkUkmcUmWj7o8i7y0QE7E0DkrBld9UhZeXl5/EPqOC/BToBk9riitH1ubm5leR8xk4DtJ0hZeCDnCsq6trzOEE5wsLC7dz+JRwATTYfALiwsh/q8jtE1zSwC88CsuLAJepneAMIKEYCnH6Zujz1tbWx7BvPRgU5Imz4H1wl0I8CVy25dG0IdXmNR9kgnPW6Ct+mM6jGg3P8UL4oTDiQS6XW3DcCnCAO6x4Ab+CFxTysVRBQD54DyirFHmx3wnytf54g6vDIltwpYa4BX17pWg+m5DTAyYF+WvgG/CoSkxnw/ELQSO4fqvj4p+L/DNQh3tFEE+JQHwa9I2GkpKS3cj60/btX+BmFetCehN/20XcbG6JX+APHwIfg+8NniiZ8nmK7gWcqa+v7ysoKBi2XUCfbvnEfjRF/g7stToo96fb4sLOz4DfQCtK07OQ+NetvIXP55vAEH8zOzvbkqfmeRisVQhTm24CvfaSqBTnD6k3U6c7VVtba3oVtwgEApNVVVXBnJwc6wIuGaE5Tzyf926QZYQGta30XuKmFhd2iqN2CXnZXY8nkCmOwANcIOgbbharmytxYecE/NT9mM56bjYiyAsWFxdblYeazxoNF31xaysqKtrc0tIyHu1vH/MTa9AKOz9xJc4HxlZUVAQaGxtHoymP+c+VGRUXApajjX5RU1MziNInveFw0XSem3FxIYjKZy++sa9x4s89yg+CxbMizmHTZQy/goFf4E1Tb64jY/usiQuhS7ic0QCWiXvTPnTmkxGKH4yKOIJWmxGueSDzSTBulTccnwoiuYBFDtnO4jh4HRgSws6DjAjk78g1Q9PY/Zri61yJ48BEh9An3IgL8r0a4pluxb90CM11K87ZGzTEt7kVl60VWtR7Eef8f8KIv6gjTvPlzbbgCYfQl6IgHq5USldvyRNctN5Yd/ZHQQoH/64I/Bn8b6rpQrzbQbpfkpXCfuS5VPXhbsybOyWBNDdZpSOtIf6Xg3iWkLGMfMQvVXUyuoHIwO3WOUlgua60kzhy1jpI02OWGGrD4B2eMdKq1nzdky5ua2s77aaaaIj7HMRp3kMLQcfC3VAoNzO0ojrd++nm16s4ct5QSbe3t+/AMZ8aws266w2Bz4vyCP+joaHhYTfiDtIjmFm2G6Hlh42GYvXLjfxTYl33+/2TdXV1H+mK45gHQKtMGlk9eXl5dL9JTzcWRkXYJk9DdYF4Up/PN97R0UGPCN8Gaabw2A//T8RdElWhfbIxAc1uCHf71I7p+ZHrBwSRXEA82GqGnrjpTJZExiC8HxdE7ZgWhdJnXFhxEashsg3Vpwdt/wbufqxHI7SUcaSpqek6Xj8EGdgvEaKvGaFlvjtXXedyE0bfw1ZFMG4v7SVzpVCvc8/1Joy+tHx2mV/pvd6ThbncePSl0e5SRKNehNt/LwKGJR1HdEoAAAAASUVORK5CYII=';
+    const iconRefreshMark = (() => { try { return localStorage.getItem('iconRefresh') || ''; } catch (e) { return ''; } })();
     const iconCache = new Map();
     const iconFailed = new Set();
 
@@ -2110,30 +2126,37 @@ const HTML_CONTENT = `
         } catch (e) { }
 
         let resolvedSrc;
-        if (link.icon && link.icon.startsWith('http')) {
-            resolvedSrc = link.icon;
+        if (/s-ui/i.test(link.name || '')) {
+            resolvedSrc = sUiIcon;
+        } else if (link.icon && link.icon.startsWith('http')) {
+            resolvedSrc = link.icon + (iconRefreshMark ? (link.icon.includes('?') ? '&r=' : '?r=') + iconRefreshMark : '');
         } else if (iconCache.has(link.url)) {
             resolvedSrc = iconCache.get(link.url);
         } else {
-            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=5';
+            resolvedSrc = imgApi + encodeURIComponent(link.url) + '&v=5' + (iconRefreshMark ? '&r=' + iconRefreshMark : '');
             iconCache.set(link.url, resolvedSrc);
         }
         let iconNode = icon;
         if (iconFailed.has(resolvedSrc)) {
             iconNode = createIconFallback(icon);
         } else {
-            icon.src = resolvedSrc;
             icon.onload = function() {
                 this.classList.add('opacity-100');
                 this.classList.remove('opacity-0');
                 spinner.remove();
             };
             icon.onerror = function() {
+                if (!this.dataset.fb && !resolvedSrc.startsWith(imgApi) && !resolvedSrc.startsWith('data:')) {
+                    this.dataset.fb = '1';
+                    this.src = imgApi + encodeURIComponent(link.url) + '&v=5' + (iconRefreshMark ? '&r=' + iconRefreshMark : '');
+                    return;
+                }
                 iconFailed.add(resolvedSrc);
-                this.onerror = null; // 防止替换后再出错进入死循环
+                this.onerror = null;
                 this.replaceWith(createIconFallback(this));
                 spinner.remove();
             };
+            icon.src = resolvedSrc;
         }
         if (iconNode === icon) iconWrap.appendChild(spinner);
         iconWrap.appendChild(iconNode);
@@ -4442,7 +4465,7 @@ async function fetchBestIcon(targetUrl) {
     // Oracle 特例（用户 2026-12-22 要求只改这一个）：它的 apple-touch-icon 是红底白 O，
     // 颜色与官方原图标（白底深红 O）正好反了，所以直接用官方 favicon.ico，不走大图标优先。
     if (/(^|\.)oracle\.com$/i.test(u.hostname)) {
-        const oracleIcon = await safeFetchIcon('https://www.oracle.com/favicon.ico', 3500, true);
+        const oracleIcon = await safeFetchIcon('https://www.oracle.com/favicon.ico', 8000, true);
         if (oracleIcon) return oracleIcon;
     }
 
@@ -4454,13 +4477,11 @@ async function fetchBestIcon(targetUrl) {
     // 1) 解析页面声明的 link icon / apple-touch-icon。页面抓不到（403、纯文字、超时等）
     //    不直接放弃，下面还会试标准路径，很多站根路径打不开但 /favicon.ico 是好的。
     const candidates = [];
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000);
     try {
         const response = await fetch(targetUrl, {
             headers: headers,
             redirect: 'follow',
-            signal: ctrl.signal
+            signal: AbortSignal.timeout(8000)
         });
         if (response.ok) {
             const seen = new Set();
@@ -4504,8 +4525,6 @@ async function fetchBestIcon(targetUrl) {
         }
     } catch (e) {
         // 页面解析失败不放弃，继续试标准路径
-    } finally {
-        clearTimeout(timer);
     }
 
     // 2) 先试页面声明的图标（质量优先），再试标准路径。每个候选都过 safeFetchIcon
@@ -4517,11 +4536,8 @@ async function fetchBestIcon(targetUrl) {
     for (const path of ['/favicon.ico', '/favicon.png', '/apple-touch-icon.png', '/icon-192.png', '/favicon.svg']) {
         pushUrl(new URL(path, targetUrl).toString());
     }
-    const deadline = Date.now() + 6000;
     for (const iconUrl of urls) {
-        const ms = Math.min(1500, deadline - Date.now());
-        if (ms <= 0) break;
-        const res = await safeFetchIcon(iconUrl, ms, true);
+        const res = await safeFetchIcon(iconUrl, 8000, true);
         if (res) return res;
     }
     return null;
@@ -4532,19 +4548,17 @@ const HOST_DENY = /(^|\.)(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01]
 // 只接受位图，绝不放行 HTML/SVG/XML。SVG 仅对「可信图床」放行（见 safeFetchIcon 的 allowSvg）
 const ICON_CT_OK = /^image\/(png|jpeg|gif|webp|ico|x-icon|vnd\.microsoft\.icon|avif|bmp)/i;
 
-async function safeFetchIcon(target, ms = 3500, allowSvg = false) {
+async function safeFetchIcon(target, ms = 8000, allowSvg = false) {
     let u;
     try { u = new URL(target); } catch { return null; }
     if (!ICON_SCHEME_OK.has(u.protocol)) return null;
     if (HOST_DENY.test(u.hostname)) return null;
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ms);
     try {
         const res = await fetch(u.toString(), {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' },
             redirect: 'follow',
-            signal: ctrl.signal,
+            signal: AbortSignal.timeout(ms),
         });
         if (!res.ok) return null;
         const ct = (res.headers.get('content-type') || '').toLowerCase();
@@ -4555,10 +4569,7 @@ async function safeFetchIcon(target, ms = 3500, allowSvg = false) {
         }
         return res;
     } catch (e) {
-        // console.warn('icon fetch failed', e && e.name);
         return null;
-    } finally {
-        clearTimeout(timer);
     }
 }
 
@@ -4621,11 +4632,14 @@ async function handleIconProxy(request, ctx) {
 
     // 缓存键加版本号：旧版可能已把第三方地球占位图按 7 天缓存在边缘，换键后部署即绕开旧缓存重抓。
     const cacheUrl = new URL(url.toString());
-    cacheUrl.searchParams.set('iconv', '2');
+    cacheUrl.searchParams.set('iconv', '3');
+    cacheUrl.searchParams.delete('r');
+    cacheUrl.searchParams.delete('v');
     const cacheKey = new Request(cacheUrl.toString(), request);
     const cache = caches.default;
 
-    let response = await cache.match(cacheKey);
+    const cachedResponse = await cache.match(cacheKey);
+    let response = url.searchParams.has('r') ? null : cachedResponse;
 
     const buildResp = (body, extraHeaders = {}) => new Response(body, {
         status: 200,
@@ -4640,10 +4654,15 @@ async function handleIconProxy(request, ctx) {
         }
     });
     // 对已通过 safeFetchIcon 白名单(位图/SVG)的上游 Response，按其真实类型返回。
-    const buildRespFromUpstream = (upstream, extraHeaders = {}) => {
+    const buildRespFromUpstream = (upstream, body, extraHeaders = {}) => {
         const rawCt = (upstream.headers.get('content-type') || '').toLowerCase();
         const ct = rawCt === 'image/svg+xml' ? 'image/svg+xml' : 'image/png';
-        return buildResp(upstream.body, { 'Content-Type': ct, ...extraHeaders });
+        return buildResp(body, { 'Content-Type': ct, ...extraHeaders });
+    };
+    const keptCache = () => {
+        const kept = new Response(cachedResponse.body, cachedResponse);
+        kept.headers.set('X-Icon-Cache-Status', 'KEPT');
+        return kept;
     };
     if (response) {
         response = new Response(response.body, response);
@@ -4654,26 +4673,41 @@ async function handleIconProxy(request, ctx) {
         // 补上图标后最多 1 天自动恢复。自有图标缓存 1 天（用户决定：新图标最多等一天同步）。
         // 两者都靠缓存避免每次打开导航页重复抓取，免费额度影响可忽略。
         let upstreamResponse = await fetchBestIcon(targetUrl);
-        let cacheControl = 'public, max-age=86400, s-maxage=86400';
-        if (!upstreamResponse) {
-            // 内网/非法地址不转发给第三方图标服务，直接走默认图
+        if (!upstreamResponse && url.searchParams.has('r')) upstreamResponse = await fetchBestIcon(targetUrl);
+        let iconSource = 'site';
+        let iconBuf = upstreamResponse ? await upstreamResponse.arrayBuffer() : null;
+        if (!upstreamResponse || !iconBuf || iconBuf.byteLength < 100) {
+            // 源站失败/空图标：刷新时保留旧好图标，不让占位顶掉
+            if (url.searchParams.has('r') && cachedResponse) return keptCache();
+            upstreamResponse = null;
+            iconBuf = null;
             let targetOk = false;
             try {
                 const tu = new URL(targetUrl);
                 targetOk = ICON_SCHEME_OK.has(tu.protocol) && !HOST_DENY.test(tu.hostname);
             } catch { }
             if (targetOk) {
-                upstreamResponse = await safeFetchIcon(`${ICON_API}${encodeURIComponent(targetUrl)}`, 3500, true);
-                cacheControl = 'public, max-age=86400, s-maxage=86400';
+                try {
+                    upstreamResponse = await safeFetchIcon(`${ICON_API}${encodeURIComponent(targetUrl)}`, 8000, true);
+                } catch (e) { upstreamResponse = null; }
+                if (upstreamResponse) {
+                    iconSource = 'api';
+                    iconBuf = await upstreamResponse.arrayBuffer();
+                    if (!iconBuf || iconBuf.byteLength < 100) { upstreamResponse = null; iconBuf = null; }
+                }
             }
         }
-        if (upstreamResponse) {
-            response = buildRespFromUpstream(upstreamResponse, {
-                'Cache-Control': cacheControl,
+        if (upstreamResponse && iconBuf && iconBuf.byteLength >= 100) {
+            if (url.searchParams.has('r') && cachedResponse && iconSource !== 'site') return keptCache();
+            response = buildRespFromUpstream(upstreamResponse, iconBuf, {
+                'Cache-Control': iconSource === 'site' ? 'public, max-age=86400, s-maxage=86400' : 'public, max-age=3600, s-maxage=3600',
                 'Access-Control-Allow-Origin': '*',
                 'X-Icon-Cache-Status': 'MISS',
+                'X-Icon-Source': iconSource,
             });
-            ctx.waitUntil(cache.put(cacheKey, response.clone()));
+            if (iconSource === 'site') ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        } else if (cachedResponse) {
+            return keptCache();
         } else {
             const fallbackSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" style="display:block;width:100%;height:100%"><rect width="64" height="64" fill="white"/><path fill="black" d="M62 32C62 15.432 48.568 2 32 2C15.861 2 2.703 14.746 2.031 30.72c-.008.196-.01.395-.014.592c-.005.23-.017.458-.017.688v.101C2 48.614 15.432 62 32 62s30-13.386 30-29.899l-.002-.049zM37.99 59.351c-.525-.285-1.029-.752-1.234-1.388c-.371-1.152-.084-2.046.342-3.086c.34-.833-.117-1.795.109-2.667c.441-1.697.973-3.536.809-5.359c-.102-1.119-.35-1.17-1.178-1.816c-.873-.685-.873-1.654-1.457-2.52c-.529-.787.895-3.777.498-3.959c-.445-.205-1.457.063-1.777-.362c-.344-.458-.584-.999-1.057-1.354c-.305-.229-1.654-.995-2.014-.941c-1.813.271-3.777-1.497-4.934-2.65c-.797-.791-1.129-1.678-1.713-2.593c-.494-.775-1.242-.842-1.609-1.803c-.385-1.004-.156-2.29-.273-3.346c-.127-1.135-.691-1.497-1.396-2.365c-1.508-1.863-2.063-4.643-4.924-4.643c-1.537 0-1.428 3.348-2.666 2.899c-1.4-.507-3.566 1.891-3.535 1.568c.164-1.674 1.883-2.488 2.051-2.987c.549-1.638-2.453-1.246-2.068-2.612c.188-.672 2.098-1.161 1.703-1.562c-.119-.122-1.58-1.147-1.508-1.198c.271-.19 1.449.412 1.193-.37c-.086-.26-.225-.499-.357-.74a28 28 0 0 1 1.92-1.975c1.014-.083 2.066-.02 2.447.054c2.416.476 3.256 1.699 5.672.794c1.162-.434 5.445.319 6.059 1.537c.334.666 1.578-.403 2.063-.475c.52-.078 1.695.723 2.053.232c.943-1.291-.604-1.827 1.223-.833c1.225.667 3.619-2.266 2.861 1.181c-.547 2.485-2.557 2.54-4.031 4.159c-1.451 1.594 2.871 2.028 2.982 3.468c.32 4.146 2.531-.338 1.939-1.812c-1.145-2.855 1.303-2.071 2.289-.257c.547 1.007.963.159 1.633-.192c.543-.283.688 1.25.805 1.517c.385.887 1.65 1.152 1.436 2.294c-.238 1.259-1.133.881-2.008 1.094c-.977.237.158 1.059.016 1.359c-.154.328-1.332.464-1.646.65c-.924.544-.359 1.605-1.082 2.175c-.496.392-.996.137-1.092.871c-.113.865-1.707 1.143-1.5 1.97c.057.227.516 1.923.227 2.013c-.133.043-1.184-1.475-1.471-1.627c-.568-.301-3.15-.055-3.482 1.654c-.215 1.105 1.563 2.85 2.016 1.328c.561-1.873.828 1.091.693 1.207c.268.234 1.836-.385 1.371.7c-.197.459.193 1.656.889 1.287c.291-.154 1.041.31 1.172.061a2.14 2.14 0 0 1 .742-.692c.701-.41 1.75-.025 2.518.02c.469.027 4.313 2.124 4.334 2.545c.084 1.575 2.99 1.37 3.436 1.933c1.199 1.526.83.751-.045 2.706c-.441.984-.057 2.191-1.125 2.904c-.514.342-1.141.171-1.598.655c-.412.437-.25.959-.5 1.464c-.301.601-4.346 4.236-4.613 5.115c-.133.441-1.34.825-.322 1.248c.592.174-1.311 1.973-.396 2.718c.223.181.369.334.479.471c-.457.122-.91.233-1.369.333M35.594 4.237c-.039.145.02.316.271.483c.566.375-.162 1.208-.943.671c-.779-.537-2.531.241-2.41.644c.119.403.66.563 1.496.242c.834-.322 1.178.048 1.318.43c.096.259 0 .403-.027.752c-.025.349-.996.107-1.803.162c-.809.054-1.67-.162-1.645-.619c.027-.456-.861-1.289-1.391-1.637c-.529-.348.232-1.1.934-.537c.699.564.727-.107 1.535-.321c.459-.122.275-.305.119-.479q1.29.047 2.546.209m3.517 8.869c.605.164 1.656.929 1.656 1.291c0 .363-.477.817-.688.765c-1.523-.371-2.807-1.874-3.514-2.697c-1.234-1.435-1.156-.205-3.111-.826c-.5-.16-1.293-1.711-.768-2.476s1.131-.886 1.615-.683c.484.2 1.898-.645 2.223.362c.322 1.007 1.211 2.292 2.02 2.636c.81.342-.04 1.464.567 1.628m.485 4.673c.242.483-1.455-.564-1.859-1.047c-.402-.482-1.01-1.571-.523-2.054c.484-.482 1.57 1.005 2.141 1.33c1.129.645-.001 1.289.241 1.771m-8.594-7.315c.117-.161.365.242.586.645s-.084.971-.586.885c-.502-.084-.281-1.136 0-1.53m0-4.052s.473 1.154 0 .966s-.496-.671 0-.966m.096 3.65c-.135-.321-.166-1.64.162-2.04c.484-.59 1.266.564.74 1.02c-.525.457-.768 1.343-.902 1.02m-6.077 1.415c-.879-.063-.898-.823-1.02-1.226s-.85.765-1.586 0s.172-1.771.01-2.376c-.162-.604 1.736 0 2.02 0s1.051 1.248 1.252 1.227c.203-.02 1.293.987 1.293.584c0-.402.166-1.088.93-1.168c1.172-.121.121 1.289.08 1.838c-.039.549.891 1.504 1.232 1.907c.344.403-.867.686-1.07.443c-.201-.242-.727 0-1.172.322c-.443.322-1.656-.443-2.221-.685c-.566-.241 1.131-.804.252-.866m3.141-6.354c.781.269 1.225.51 1.609 0c.371-.492.654 1.073.385 1.502c-.27.431-.781.324-.863 0c-.08-.32-1.912-1.771-1.131-1.502m1.131 4.859c-.268-.35-.295-.752 0-1.047c.297-.295.201-.644.729-.751c.26-.054.295.348.295.724s.324.859 0 1.448c-.323.589-.754-.026-1.024-.374m2.205-5.969c-.012.074-.061.118-.184.106a.6.6 0 0 1-.236-.095q.21-.008.42-.011M25.389 5.15c.619 0 .539.418 1.051.719c.512.3.242-1.552.592-.854c.35.697 1.389 1.664.889 1.851c-.43.163-2.234.859-2.396.739s-.377-.63-.809-.739c-.432-.107-.889-1.127-1.186-1.1c-.113.01-.123-.184-.049-.442a28 28 0 0 1 1.572-.455c.058.158.146.281.336.281m13.519 30.025c-.645.666-1.756-.464-2.523-.424s-1.152-.765-1.818-.684c-.668.079.182-.847 1.111-.362c.927.483 3.756.925 3.23 1.47m12.93-22.934c-.188.24-.402.408-.607.585c-.605.524-1.736.484-1.898.846s-.566 1.489-1.98 1.494s-1.01 2.131-1.131 2.738s-.443 1.325-.848.801s-.566-.323-1.816-1.853s-.77-2.375-.365-2.818c.404-.442.566-1.49 0-1.329s-.889-.202-.768-.703s.727-.867 0-1.402s-.324-2.445-.889-4.189c-.566-1.745-1.334-.51-2.586-.443s-1.455-.873-.889-1.303a27.95 27.95 0 0 1 13.777 7.576"/></svg>';
             response = new Response(fallbackSvg, {
