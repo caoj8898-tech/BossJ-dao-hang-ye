@@ -727,7 +727,7 @@ const HTML_CONTENT = `
             </div>
             <h3 class="text-xl font-bold mb-2 text-base-foreground">身份验证</h3>
             <p class="text-sm text-muted-foreground mb-6">请输入管理员密码以继续操作</p>
-            <input type="password" id="password-input" placeholder="访问密码" class="w-full px-4 py-3 rounded-[var(--radius-xl)] bg-muted dark:bg-muted border border-line dark:border-line-input focus:ring-2 focus:ring-ring focus:border-transparent outline-none mb-6 dark:text-white text-center tracking-widest text-lg transition-all">
+            <div id="password-input-slot"></div>
             <div class="flex gap-3">
                 <button id="password-cancel-btn" class="flex-1 py-2.5 rounded-[var(--radius-xl)] text-muted-foreground bg-muted hover:bg-secondary dark:bg-muted dark:text-muted-foreground dark:hover:bg-muted font-medium transition-colors">取消</button>
                 <button id="password-confirm-btn" class="flex-1 py-2.5 rounded-[var(--radius-xl)] text-accent-foreground bg-accent hover:bg-accent shadow-lg shadow-accent/25 font-medium transition-colors">确认登录</button>
@@ -743,9 +743,7 @@ const HTML_CONTENT = `
             </div>
             <h3 class="text-xl font-bold mb-2 text-base-foreground">修改密码</h3>
             <p class="text-sm text-muted-foreground mb-6">改完后自动退出，请用新密码重新登录</p>
-            <input type="password" id="current-password-input" placeholder="当前密码" class="w-full px-4 py-3 rounded-[var(--radius-xl)] bg-muted dark:bg-muted border border-line dark:border-line-input focus:ring-2 focus:ring-ring focus:border-transparent outline-none mb-3 dark:text-white text-center tracking-widest text-lg transition-all">
-            <input type="password" id="new-password-input" placeholder="新密码 (至少 8 个字符)" class="w-full px-4 py-3 rounded-[var(--radius-xl)] bg-muted dark:bg-muted border border-line dark:border-line-input focus:ring-2 focus:ring-ring focus:border-transparent outline-none mb-3 dark:text-white text-center tracking-widest text-lg transition-all">
-            <input type="password" id="confirm-password-input" placeholder="再输一次新密码" class="w-full px-4 py-3 rounded-[var(--radius-xl)] bg-muted dark:bg-muted border border-line dark:border-line-input focus:ring-2 focus:ring-ring focus:border-transparent outline-none mb-6 dark:text-white text-center tracking-widest text-lg transition-all">
+            <div id="change-password-input-slot"></div>
             <div class="flex gap-3">
                 <button id="change-password-cancel-btn" class="flex-1 py-2.5 rounded-[var(--radius-xl)] text-muted-foreground bg-muted hover:bg-secondary dark:bg-muted dark:text-muted-foreground dark:hover:bg-muted font-medium transition-colors">取消</button>
                 <button id="change-password-confirm-btn" class="flex-1 py-2.5 rounded-[var(--radius-xl)] text-accent-foreground bg-accent hover:bg-accent shadow-lg shadow-accent/25 font-medium transition-colors">确认修改</button>
@@ -1995,6 +1993,57 @@ const HTML_CONTENT = `
                     overlay.classList.add('hidden');
                 }
             }, 300); 
+        }
+
+        // 密码框动态创建：初始页面无密码输入框，避免 iOS 自动填密码弹窗
+        if (id === 'password-dialog-overlay') {
+            const slot = document.getElementById('password-input-slot');
+            const existing = document.getElementById('password-input');
+            if (show && slot && !existing) {
+                const input = document.createElement('input');
+                input.id = 'password-input';
+                input.type = 'text';
+                input.name = 'access-code-x';
+                input.autocomplete = 'off';
+                input.setAttribute('autocapitalize', 'off');
+                input.setAttribute('autocorrect', 'off');
+                input.setAttribute('spellcheck', 'false');
+                input.placeholder = '输入访问码';
+                input.className = 'w-full px-4 py-3 rounded-[var(--radius-xl)] bg-muted dark:bg-muted border border-line dark:border-line-input focus:ring-2 focus:ring-ring focus:border-transparent outline-none mb-6 dark:text-white text-center tracking-widest text-lg transition-all';
+                input.style.webkitTextSecurity = 'disc';
+                slot.appendChild(input);
+                input.focus();
+            } else if (!show && existing) {
+                existing.remove();
+            }
+        }
+
+        if (id === 'change-password-dialog-overlay') {
+            const slot = document.getElementById('change-password-input-slot');
+            if (show && slot && !document.getElementById('current-password-input')) {
+                [['current-password-input', '当前访问码', 'mb-3'],
+                 ['new-password-input', '新访问码 (至少 8 个字符)', 'mb-3'],
+                 ['confirm-password-input', '再输一次新访问码', 'mb-6']].forEach(function (cfg) {
+                    const input = document.createElement('input');
+                    input.id = cfg[0];
+                    input.type = 'text';
+                    input.name = cfg[0] + '-x';
+                    input.autocomplete = 'off';
+                    input.setAttribute('autocapitalize', 'off');
+                    input.setAttribute('autocorrect', 'off');
+                    input.setAttribute('spellcheck', 'false');
+                    input.placeholder = cfg[1];
+                    input.className = 'w-full px-4 py-3 rounded-[var(--radius-xl)] bg-muted dark:bg-muted border border-line dark:border-line-input focus:ring-2 focus:ring-ring focus:border-transparent outline-none ' + cfg[2] + ' dark:text-white text-center tracking-widest text-lg transition-all';
+                    input.style.webkitTextSecurity = 'disc';
+                    slot.appendChild(input);
+                });
+                document.getElementById('current-password-input').focus();
+            } else if (!show) {
+                ['current-password-input', 'new-password-input', 'confirm-password-input'].forEach(function (cid) {
+                    const el = document.getElementById(cid);
+                    if (el) el.remove();
+                });
+            }
         }
     }
 
@@ -3539,7 +3588,6 @@ const HTML_CONTENT = `
     
     async function toggleLogin() {
         if (!isLoggedIn) {
-             document.getElementById('password-input').value = '';
              toggleOverlay('password-dialog-overlay', true);
              document.getElementById('password-input').focus();
         } else {
@@ -3552,9 +3600,6 @@ const HTML_CONTENT = `
     // Boss J 新增：网页内修改登录密码
     function showChangePasswordDialog() {
         document.getElementById('profile-dropdown').classList.add('hidden');
-        document.getElementById('current-password-input').value = '';
-        document.getElementById('new-password-input').value = '';
-        document.getElementById('confirm-password-input').value = '';
         toggleOverlay('change-password-dialog-overlay', true);
         document.getElementById('current-password-input').focus();
     }
@@ -3707,7 +3752,6 @@ const HTML_CONTENT = `
                 isLoggedIn = false;
                 updateUIState();
                 renderCategories();
-                document.getElementById('password-input').value = '';
                 await customAlert('登录已过期，请重新登录');
                 throw new Error('Unauthorized');
             }
